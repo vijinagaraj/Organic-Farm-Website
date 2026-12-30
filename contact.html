@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Send an enquiry to our farm.">
+    <title>Contact | Organic Farm</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+    <a class="logo" href="index.html">🌿 Organic Farm</a>
+    <button class="menu-toggle" type="button" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    <nav class="navbar">
+        <a href="index.html">Home</a>
+        <a href="about.html">About Us</a>
+        <a href="farms.html">Our Farms</a>
+        <a href="products.html">Products</a>
+        <a href="services.html">Services</a>
+        <a href="gallery.html">Gallery</a>
+        <a href="contact.html" class="active" aria-current="page">Contact</a>
+        <a class="btn" href="contact.html#enquiryForm">Enquire</a>
+    </nav>
+</header>
+
+<main>
+    <section class="page-banner">
+        <h1>Contact Us</h1>
+        <p>We would love to hear from you.</p>
+    </section>
+
+    <section class="section">
+        <div class="contact-layout">
+            <div class="contact-info">
+                <h2>Get in Touch</h2>
+                <p>Contact Organic Farm for enquiries about our farm and produce.</p>
+                <p>📞 Phone: to be added</p>
+                <p>✉ Email: to be added</p>
+                <p>📍 Location: to be added</p>
+                <p>🕒 Business hours: to be added</p>
+            </div>
+
+            <form id="enquiryForm" class="contact-form" novalidate>
+                <h2>Send an Enquiry</h2>
+
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" required aria-describedby="name-error">
+                <small class="error" id="name-error" data-error="name"></small>
+
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" required aria-describedby="email-error">
+                <small class="error" id="email-error" data-error="email"></small>
+
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" name="phone" required aria-describedby="phone-error">
+                <small class="error" id="phone-error" data-error="phone"></small>
+
+                <label for="type">Enquiry Type</label>
+                <select id="type" name="type" required aria-describedby="type-error">
+                    <option value="">Select</option>
+                    <option value="product">Product enquiry</option>
+                    <option value="bulk">Bulk supply</option>
+                    <option value="visit">Farm visit</option>
+                    <option value="other">Other</option>
+                </select>
+                <small class="error" id="type-error" data-error="type"></small>
+
+                <label for="message">Message</label>
+                <textarea id="message" name="message" rows="5" required aria-describedby="message-error"></textarea>
+                <small class="error" id="message-error" data-error="message"></small>
+
+                <button type="submit" class="btn">Send Message</button>
+                <p id="formMessage" role="status"></p>
+            </form>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <p>Phone: to be added · Email: to be added · Address: to be added</p>
+    <p>© 2026 Organic Farm. All Rights Reserved.</p>
+</footer>
+<button id="backToTop" type="button" aria-label="Back to top" hidden>↑</button>
+<script src="js/script.js"></script>
+</body>
+</html>

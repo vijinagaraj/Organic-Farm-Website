@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard | Organic Farm</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f4f6f5; color: #1f2933; }
+[hidden] { display: none !important; }
+input, select, button { font: inherit; padding: 10px 14px; border: 1px solid #cbd2d9; border-radius: 8px; }
+button { background: #245c32; color: #fff; border-color: #245c32; cursor: pointer; }
+button.light { background: #fff; color: #245c32; }
+.login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login form { width: 100%; max-width: 360px; background: #fff; padding: 32px; border-radius: 14px; box-shadow: 0 10px 30px #0002; display: grid; gap: 14px; text-align: center; }
+header { display: flex; justify-content: space-between; align-items: center; background: #1b4527; color: #fff; padding: 14px 24px; }
+main { max-width: 1200px; margin: auto; padding: 24px 16px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.stat, .panel { background: #fff; border: 1px solid #e4e7eb; border-radius: 12px; }
+.stat { padding: 18px; color: #616e7c; }
+.stat strong { display: block; font-size: 2rem; color: #245c32; }
+.panel { margin-top: 20px; overflow: hidden; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; }
+.toolbar input { flex: 1; min-width: 200px; }
+.table-box { overflow-x: auto; }
+table { width: 100%; min-width: 850px; border-collapse: collapse; font-size: 14px; text-align: left; }
+th { background: #f0f4f1; color: #52606d; font-size: 12px; text-transform: uppercase; text-align: left; }
+th, td { padding: 13px 16px; border-bottom: 1px solid #e4e7eb; vertical-align: top; }
+tbody tr:hover { background: #f7faf7; }
+.badge { background: #dcedc8; color: #245c32; padding: 3px 10px; border-radius: 20px; text-transform: capitalize; }
+#status { padding: 12px 16px; color: #616e7c; }
+#loginError { color: #b00020; }
+</style>
+</head>
+<body>
+
+<section class="login" id="loginView">
+  <form id="loginForm">
+    <h1>🌿 Organic Farm</h1>
+    <p>Admin Login</p>
+    <input type="password" id="password" placeholder="Enter password" aria-label="Password" required>
+    <button type="submit">Login</button>
+    <p id="loginError" role="alert"></p>
+  </form>
+</section>
+
+<div id="dashboard" hidden>
+  <header>
+    <strong>🌿 Organic Farm Admin</strong>
+    <button class="light" id="logout">Logout</button>
+  </header>
+  <main>
+    <div class="stats">
+      <div class="stat">Total Enquiries<strong id="total">0</strong></div>
+      <div class="stat">Today<strong id="today">0</strong></div>
+      <div class="stat">Product Enquiries<strong id="product">0</strong></div>
+      <div class="stat">Bulk Supply<strong id="bulk">0</strong></div>
+    </div>
+    <div class="panel">
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="Search name, email, phone..." aria-label="Search">
+        <select id="filter" aria-label="Enquiry type">
+          <option value="">All types</option>
+          <option value="product">Product</option>
+          <option value="bulk">Bulk supply</option>
+          <option value="visit">Farm visit</option>
+          <option value="other">Other</option>
+        </select>
+        <button class="light" id="refresh">Refresh</button>
+        <button id="download">Export to Excel</button>
+      </div>
+      <div class="table-box">
+        <table>
+          <thead><tr><th>#</th><th>Date</th><th>Name</th><th>Email</th><th>Phone</th><th>Type</th><th>Message</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+    <div class="panel">
+    <div class="toolbar">
+    <strong>Product Stock</strong>
+    <button type="button" id="showStock">Show / Refresh Stock</button>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>Product</th><th>Quantity</th><th>Status</th><th>Update</th></tr></thead>
+      <tbody id="stockRows"></tbody>
+    </table>
+  </div>
+  <p id="stockMessage" role="status" style="padding:12px 16px"></p>
+</div>
+
+<div class="panel">
+  <div class="toolbar">
+    <strong>Website Images</strong>
+    <button type="button" id="showImages">Show Images</button>
+  </div>
+  <div id="imageList" style="display:flex;flex-wrap:wrap;gap:16px;padding:16px"></div>
+  <p id="imageMessage" role="status" style="padding:12px 16px"></p>
+</div>
+
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const keys = ['createdAt', 'name', 'email', 'phone', 'type', 'message'];
+const zone = { timeZone: 'Asia/Kolkata' };
+let password = '';
+let data = [];
+let shown = [];
+
+async function load() {
+  const res = await fetch('/api/admin/enquiries', { headers: { 'x-admin-password': password } });
+  if (res.status === 401) throw new Error('Wrong password.');
+  if (!res.ok) throw new Error('Could not load enquiries.');
+  const list = await res.json();
+  // Old entries are saved in UTC, so show them in India time
+  data = list.reverse().map((item) => ({
+    ...item,
+    createdAt: /^\d{4}-/.test(item.createdAt)
+      ? new Date(item.createdAt).toLocaleString('en-IN', zone)
+      : item.createdAt
+  }));
+  const today = new Date().toLocaleDateString('en-IN', zone);
+  $('total').textContent = data.length;
+  $('today').textContent = data.filter((d) => d.createdAt.startsWith(today)).length;
+  $('product').textContent = data.filter((d) => d.type === 'product').length;
+  $('bulk').textContent = data.filter((d) => d.type === 'bulk').length;
+  draw();
+}
+
+function draw() {
+  const text = $('search').value.toLowerCase();
+  const type = $('filter').value;
+  shown = data.filter((d) => (!type || d.type === type)
+    && keys.some((k) => String(d[k]).toLowerCase().includes(text)));
+  $('rows').innerHTML = '';
+  shown.forEach((item, i) => {
+    const tr = $('rows').insertRow();
+    tr.insertCell().textContent = i + 1;
+    keys.forEach((key) => {
+      const td = tr.insertCell();
+      const el = document.createElement(key === 'email' ? 'a' : 'span');
+      el.textContent = item[key];
+      if (key === 'type') el.className = 'badge';
+      if (key === 'email') {
+        const subject = 'Reply from Organic Farm';
+        const body = `Hello ${item.name},\n\nThank you for your enquiry.\nYour message: ${item.message}\n\n`;
+        el.href = 'https://mail.google.com/mail/?view=cm&fs=1'
+          + `&to=${encodeURIComponent(item.email)}`
+          + `&su=${encodeURIComponent(subject)}`
+          + `&body=${encodeURIComponent(body)}`;
+        el.target = '_blank';
+        el.rel = 'noopener';
+        el.title = 'Send email';
+      }
+      td.appendChild(el);
+    });
+  });
+  $('status').textContent = shown.length
+    ? `Showing ${shown.length} of ${data.length} enquiries`
+    : 'No enquiries found.';
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  password = $('password').value;
+  try {
+    await load();
+    $('loginView').hidden = true;
+    $('dashboard').hidden = false;
+    $('loginError').textContent = '';
+  } catch (err) {
+    $('loginError').textContent = err.message;
+  }
+});
+
+$('refresh').addEventListener('click', () => load().catch((err) => { $('status').textContent = err.message; }));
+$('logout').addEventListener('click', () => location.reload());
+$('search').addEventListener('input', draw);
+$('filter').addEventListener('change', draw);
+
+$('download').addEventListener('click', () => {
+  if (!shown.length) return;
+  // The leading quote stops Excel running typed text as a formula
+  const cell = (v) => {
+    let t = String(v);
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+  const lines = [['Date', 'Name', 'Email', 'Phone', 'Type', 'Message'], ...shown.map((d) => keys.map((k) => d[k]))];
+  const csv = '\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  link.download = 'enquiries.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+</script>
+
+<script>
+async function loadStock() {
+  const res = await fetch('/api/admin/stock', { headers: { 'x-admin-password': password } });
+  if (!res.ok) { $('stockMessage').textContent = 'Could not load stock.'; return; }
+  const items = await res.json();
+  $('stockRows').innerHTML = '';
+  items.forEach(({ name, unit, quantity }) => {
+    const tr = $('stockRows').insertRow();
+    const status = quantity === null ? 'Not set'
+      : quantity === 0 ? '🔴 Out of stock'
+      : quantity <= 10 ? '🟡 Low stock' : '🟢 In stock';
+    [name, quantity === null ? '-' : `${quantity} ${unit}`, status].forEach((text) => {
+      tr.insertCell().textContent = text;
+    });
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = 0;
+    input.setAttribute('aria-label', `${name} quantity`);
+
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.textContent = '+ Add';
+    addButton.addEventListener('click', () => {
+      const extra = Number(input.value);
+      if (!Number.isInteger(extra) || extra <= 0) {
+        $('stockMessage').textContent = 'Enter the new stock quantity.';
+        return;
+      }
+      saveStock(name, (quantity ?? 0) + extra);
+    });
+
+    const saveButton = document.createElement('button');
+    saveButton.type = 'button';
+    saveButton.textContent = 'Save';
+    saveButton.addEventListener('click', () => saveStock(name, input.value));
+
+    tr.insertCell().append(input, ' ', addButton, ' ', saveButton);
+  });
+}
+
+async function saveStock(product, value) {
+  const res = await fetch('/api/admin/stock', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+    body: JSON.stringify({ product, quantity: value === '' ? null : Number(value) })
+  });
+  $('stockMessage').textContent = res.ok ? `${product} stock saved.` : 'Enter a whole number, 0 or more.';
+  if (res.ok) loadStock();
+}
+
+$('showStock').addEventListener('click', loadStock);
+
+</script>
+
+<script>
+const pageNames = {
+  'index.html': 'Home', 'about.html': 'About Us', 'farms.html': 'Our Farms',
+  'products.html': 'Products', 'gallery.html': 'Gallery',
+  'egg-varieties.html': 'Egg Varieties', 'poultry-varieties.html': 'Poultry Varieties',
+  'livestock-varieties.html': 'Livestock Varieties'
+};
+
+async function loadImages() {
+  const res = await fetch('/api/admin/images', { headers: { 'x-admin-password': password } });
+  if (!res.ok) { $('imageMessage').textContent = 'Could not load images.'; return; }
+  const list = await res.json();
+  $('imageList').innerHTML = '';
+  let lastPage = '';
+  list.forEach((item) => {
+    if (item.page !== lastPage) {
+      const heading = document.createElement('h3');
+      heading.textContent = `${pageNames[item.page] || item.page} page`;
+      heading.style.width = '100%';
+      $('imageList').appendChild(heading);
+      lastPage = item.page;
+    }
+    const box = document.createElement('div');
+    box.style.width = '220px';
+    const img = document.createElement('img');
+    img.src = item.current;
+    img.alt = item.label;
+    img.style.cssText = 'width:220px;height:150px;object-fit:cover;border-radius:8px';
+    const title = document.createElement('p');
+    title.textContent = `${item.number}. ${item.label}`;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.style.width = '220px';
+    input.setAttribute('aria-label', `Change ${item.label} on ${item.page}`);
+    input.addEventListener('change', () => uploadImage(item, input.files[0]));
+    box.append(img, title, input);
+    $('imageList').appendChild(box);
+  });
+}
+
+async function uploadImage(item, file) {
+  if (!file) return;
+  const res = await fetch(`/api/admin/images?key=${encodeURIComponent(item.key)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type, 'x-admin-password': password },
+    body: file
+  });
+  $('imageMessage').textContent = res.ok
+    ? `Changed: ${pageNames[item.page] || item.page} page, image ${item.number}`
+    : 'Use a JPG, PNG or WEBP under 3 MB.';
+  if (res.ok) loadImages();
+}
+
+$('showImages').addEventListener('click', loadImages);
+</script>
+
+</body>
+</html>
